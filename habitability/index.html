@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Human Habitation Atlas</title>
+<meta name="description" content="Explore global population density and climate suitability on an interactive Earth globe.">
+<link href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#071019;--panel:#101e2a;--line:#294052;--muted:#9bb0bf;--text:#edf4f6;--mint:#9bd7b3;--gold:#e6c77a}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:14px/1.45 Inter,ui-sans-serif,system-ui,sans-serif}
+#map{position:absolute;inset:0}.maplibregl-ctrl-group{background:#10202c!important;border:1px solid var(--line)!important}.maplibregl-ctrl button{filter:invert(.9)}
+header{position:absolute;z-index:3;top:16px;left:16px;max-width:min(510px,calc(100vw - 32px));padding:15px 18px;background:#0b1722eF;border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(14px);box-shadow:0 12px 40px #0007}
+.eyebrow{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--mint);font-weight:700}h1{font:600 clamp(20px,3vw,29px)/1.1 Georgia,serif;margin:5px 0 7px;letter-spacing:-.02em}header p{margin:0;color:#b6c6d0;font-size:12px}
+.panel{position:absolute;z-index:3;right:16px;top:16px;width:min(310px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;background:#0b1722ed;border:1px solid var(--line);border-radius:14px;padding:15px;backdrop-filter:blur(14px);box-shadow:0 12px 40px #0007}
+.panel h2{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mint);margin:0 0 10px}
+.layer{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid #243747}.layer input{accent-color:#8ecba9;width:16px;height:16px}.layer label{flex:1;font-weight:600}.layer small{display:block;color:var(--muted);font-weight:400;font-size:11px}
+input[type=range]{width:100%;accent-color:#9bd7b3}
+.row{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:11px;margin:11px 0 5px}
+button{border:1px solid #355064;background:#172a39;color:var(--text);border-radius:9px;padding:8px 10px;font:600 12px inherit;cursor:pointer}button.active{background:#244b42;border-color:#4e8d76;color:#d9ffeb}.buttons{display:flex;gap:7px;margin-top:12px}.buttons button{flex:1}
+.info{position:absolute;z-index:3;left:16px;bottom:18px;width:min(360px,calc(100vw - 32px));padding:12px 14px;background:#0b1722ed;border:1px solid var(--line);border-radius:12px;backdrop-filter:blur(14px);font-size:12px;color:#c3d1d9}
+.info strong{color:var(--text)}.note{font-size:10px;color:#8ea4b3;margin-top:8px;line-height:1.45}
+.legend{display:flex;gap:4px;margin:8px 0 4px}.legend span{height:7px;flex:1;border-radius:3px}.legend-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:10px}
+#status{font-size:10px;color:#9bb0bf;margin-top:10px}
+@media(max-width:700px){header{top:10px;left:10px;padding:11px 13px;max-width:calc(100vw - 20px)}header p{max-width:240px}.panel{top:auto;bottom:105px;right:10px;width:min(260px,calc(100vw - 20px));max-height:44dvh;padding:12px}.info{left:10px;bottom:10px;width:calc(100vw - 290px);min-width:0;font-size:10px;padding:9px}.note{display:none}}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Interactive globe map"></div>
+<header><div class="eyebrow">Earth systems · human geography</div><h1>Human Habitation Atlas</h1><p>Where people live — and where long-term climate conditions are favorable.</p></header>
+<aside class="panel">
+<h2>Map layers</h2>
+<div class="layer"><input id="pop" type="checkbox" checked><label for="pop">Population density<small>WorldPop · 1 km grid · 2000–2020</small></label></div>
+<div class="layer"><input id="climate" type="checkbox"><label for="climate">Climate zones<small>Köppen–Geiger · 1991–2020</small></label></div>
+<div class="layer"><input id="terrain" type="checkbox"><label for="terrain">Terrain context<small>Physical relief base layer</small></label></div>
+<div class="row"><label for="opacity">Overlay opacity</label><output id="opacityValue">75%</output></div><input id="opacity" type="range" min="10" max="100" value="75">
+<div class="buttons"><button id="globe" class="active">3D globe</button><button id="flat">Flat map</button></div>
+<div class="buttons"><button id="reset">Reset view</button><button id="legendToggle">Legend</button></div>
+<div id="legendBox"><div class="row"><span>Population density</span><span>people/km²</span></div><div class="legend"><span style="background:#163c63"></span><span style="background:#168c89"></span><span style="background:#83b84b"></span><span style="background:#edce4e"></span><span style="background:#e77b36"></span><span style="background:#9e302b"></span></div><div class="legend-labels"><span>Low</span><span>Medium</span><span>High</span><span>Very high</span></div><div class="note">Population raster colors are rendered by the source service. Climate colors represent broad climate classes, not a single habitability score.</div></div>
+<div id="status">Loading global layers…</div>
+</aside>
+<div class="info" id="info"><strong>Explore the globe.</strong> Select a location to inspect its coordinates. Turn on climate zones to compare broad climate patterns with settlement.</div>
+<script>
+const POP='https://worldpop.arcgis.com/arcgis/rest/services/WorldPop_Population_Density_1km/ImageServer';
+const KG='https://tiles.arcgis.com/tiles/nv4hu30QaS73Lf3E/arcgis/rest/services/Beck_CurrentKoeppenClimates/MapServer';
+const map=new maplibregl.Map({container:'map',style:{version:8,sources:{
+  osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,attribution:'© OpenStreetMap contributors'},
+  pop:{type:'raster',tiles:[POP+'/tile/{z}/{y}/{x}'],tileSize:256,attribution:'Population: WorldPop / University of Southampton & CIESIN'},
+  climate:{type:'raster',tiles:[KG+'/tile/{z}/{y}/{x}'],tileSize:256,attribution:'Climate: Beck et al. (2018), CC BY 4.0'}
+},layers:[
+{id:'background',type:'background',paint:{'background-color':'#071019'}},
+{id:'basemap',type:'raster',source:'osm',paint:{'raster-opacity':0.78}},
+{id:'population',type:'raster',source:'pop',layout:{visibility:'visible'},paint:{'raster-opacity':0.75,'raster-resampling':'nearest'}},
+{id:'climate-zones',type:'raster',source:'climate',layout:{visibility:'none'},paint:{'raster-opacity':0.75}}
+]},center:[12,18],zoom:1.35,projection:{type:'globe'},renderWorldCopies:false});
+map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
+map.addControl(new maplibregl.ScaleControl({maxWidth:100,unit:'metric'}),'bottom-right');
+map.on('load',()=>{document.getElementById('status').textContent='Global layers ready · click the map for coordinates';});
+const $=id=>document.getElementById(id);
+$('pop').addEventListener('change',e=>map.setLayoutProperty('population','visibility',e.target.checked?'visible':'none'));
+$('climate').addEventListener('change',e=>map.setLayoutProperty('climate-zones','visibility',e.target.checked?'visible':'none'));
+$('terrain').addEventListener('change',e=>{map.setPaintProperty('basemap','raster-opacity',e.target.checked?1:.78);});
+$('opacity').addEventListener('input',e=>{const v=Number(e.target.value)/100;$('opacityValue').textContent=e.target.value+'%';if($('pop').checked)map.setPaintProperty('population','raster-opacity',v);if($('climate').checked)map.setPaintProperty('climate-zones','raster-opacity',v);});
+$('globe').onclick=()=>{map.setProjection({type:'globe'});$('globe').classList.add('active');$('flat').classList.remove('active')};
+$('flat').onclick=()=>{map.setProjection({type:'mercator'});$('flat').classList.add('active');$('globe').classList.remove('active')};
+$('reset').onclick=()=>map.flyTo({center:[12,18],zoom:1.35,pitch:0,bearing:0,duration:900});
+$('legendToggle').onclick=()=>{$('legendBox').hidden=!$('legendBox').hidden};
+map.on('click',e=>{const {lng,lat}=e.lngLat;$('info').innerHTML='<strong>Selected location</strong><br>Latitude '+lat.toFixed(3)+'° · Longitude '+lng.toFixed(3)+'°<div class="note">Turn on climate zones to inspect the local climate pattern. Exact population values and a composite habitability score are planned for a later data-backed layer.</div>';});
+map.on('error',e=>{if(e.error)console.warn('Map layer:',e.error.message);});
+</script>
+</body></html>
