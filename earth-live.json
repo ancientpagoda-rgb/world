@@ -1,1 +1,1 @@
-{"source":"NASA Worldview Snapshots","baseLayer":"BlueMarble_ShadedRelief_Bathymetry","liveLayer":"OCI_PACE_True_Color","requestedTime":"2026-12-27","acquisitionTime":"2026-12-27","dataPresent":true,"width":2048,"height":1024,"generatedAt":"2026-12-27T22:20:54.953352Z"}
+{"source":"NASA Worldview Snapshots","baseLayer":"BlueMarble_ShadedRelief_Bathymetry","liveLayer":"VIIRS_NOAA21_CorrectedReflectance_TrueColor","requestedTime":"2026-12-28","acquisitionTime":"2026-12-28","dataPresent":true,"width":2048,"height":1024,"generatedAt":"2026-12-28T06:43:27.566612Z"}
